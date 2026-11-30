@@ -1,6 +1,6 @@
 import type { ProcessoLimpurb } from '@/types/limpurb';
 
-export type FiltroSituacao = 'todos' | 'andamento' | 'concluidos';
+export type FiltroSituacao = 'todos' | 'andamento' | 'concluidos' | 'vencidos';
 
 export const DIAS_ALERTA = 3;
 
@@ -35,9 +35,16 @@ export function alertasVencimento(processos: ProcessoLimpurb[], limite = DIAS_AL
     .sort((a, b) => a.dias - b.dias);
 }
 
+export const estaVencido = (p: ProcessoLimpurb) => {
+  if (!p.dam || estaPago(p)) return false;
+  const dias = diasParaVencer(p);
+  return dias !== null && dias < 0;
+};
+
 export function filtrarPorSituacao(processos: ProcessoLimpurb[], filtro: FiltroSituacao) {
   if (filtro === 'concluidos') return processos.filter(estaConcluido);
   if (filtro === 'andamento') return processos.filter((p) => !estaConcluido(p));
+  if (filtro === 'vencidos') return processos.filter(estaVencido);
   return processos;
 }
 
@@ -67,4 +74,21 @@ export function classesStatus(status?: string | null) {
   if (s.includes('restitu')) return 'bg-cyan-50 text-cyan-600 border-cyan-200';
   if (s.includes('solicit')) return 'bg-blue-50 text-blue-600 border-blue-200';
   return 'bg-slate-50 text-slate-600 border-slate-200';
+}
+
+const timestamp = (iso?: string | null) => {
+  const t = iso ? new Date(iso).getTime() : 0;
+  return Number.isNaN(t) ? 0 : t;
+};
+
+// Mais recente primeiro. Para ordenar pela data de criação, troque atualizado_em por criado_em.
+export const ordenarPorMaisRecente = (processos: ProcessoLimpurb[]) =>
+  [...processos].sort((a, b) => timestamp(b.atualizado_em) - timestamp(a.atualizado_em));
+
+const diaBahia = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Bahia' });
+
+export function ehHoje(iso?: string | null) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  return !Number.isNaN(d.getTime()) && diaBahia(d) === diaBahia(new Date());
 }

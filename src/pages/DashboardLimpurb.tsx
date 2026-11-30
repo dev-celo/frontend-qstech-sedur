@@ -8,9 +8,8 @@ import { LoginButton } from '@/components/LoginButton';
 import { PararAutomacaoButton } from '@/components/PararAutomacaoButton';
 import { useLoginStatus } from '@/hooks/useLoginStatus';
 import { getProcessosLimpurb } from '@/services/limpurbService';
-import {
-  alertasVencimento, estaConcluido, filtrarPorSituacao, ordenarPorVencimento, textoPrazo, type FiltroSituacao,
-} from '@/lib/limpurb';
+
+import { estaConcluido, estaVencido, filtrarPorSituacao, ordenarPorMaisRecente, type FiltroSituacao } from '@/lib/limpurb';
 
 import { LimpurbCard } from '@/components/LimpurbCard';
 import { LimpurbModal } from '@/components/LimpurbModal';
@@ -35,19 +34,19 @@ export function DashboardLimpurb() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const alertas = useMemo(() => alertasVencimento(processos), [processos]);
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     const filtrados = filtrarPorSituacao(processos, filtro).filter((p) =>
       !termo || p.protocolo.includes(termo) || p.dam?.solicitante?.toLowerCase().includes(termo) || p.servico.toLowerCase().includes(termo));
-    return ordenarPorVencimento(filtrados);
+    return ordenarPorMaisRecente(filtrados);
   }, [processos, filtro, busca]);
 
   const totais = {
     total: processos.length,
     andamento: processos.filter((p) => !estaConcluido(p)).length,
     concluidos: processos.filter(estaConcluido).length,
+    vencidos: processos.filter(estaVencido).length,
   };
 
   return (
@@ -81,27 +80,10 @@ export function DashboardLimpurb() {
           </div>
         </div>
 
-        {/* Alerta de vencimento */}
-        {alertas.length > 0 && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4">
-            <p className="font-semibold text-red-700 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" />
-              {alertas.length} DAM(s) vencido(s) ou perto de vencer sem pagamento
-            </p>
-            <ul className="mt-2 space-y-1 text-sm text-red-700">
-              {alertas.map(({ processo, dias }) => (
-                <li key={processo.protocolo}>
-                  <span className="font-mono">{processo.protocolo}</span> · {processo.dam?.solicitante} · R$ {processo.dam?.valor_a_pagar} ·{' '}
-                  <strong>{textoPrazo(dias)}</strong> ({processo.dam?.vencimento})
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
 
         {/* Resumo */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
-          {[['Total', totais.total], ['Em andamento', totais.andamento], ['Concluídos', totais.concluidos]].map(([t, v]) => (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          {[['Total', totais.total], ['Em andamento', totais.andamento], ['Concluídos', totais.concluidos], ['Vencidos', totais.vencidos]].map(([t, v]) => (
             <div key={t} className="rounded-xl border border-slate-100 bg-white p-3">
               <p className="text-[10px] uppercase tracking-wide text-slate-500">{t}</p>
               <p className="text-xl font-bold text-slate-700">{v}</p>
