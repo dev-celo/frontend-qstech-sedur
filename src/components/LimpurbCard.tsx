@@ -1,6 +1,6 @@
 import { Hash, FileText, CalendarClock, Wrench } from 'lucide-react';
 import type { ProcessoLimpurb } from '@/types/limpurb';
-import { diasParaVencer, estaPago, rotuloTipo, textoPrazo } from '@/lib/limpurb';
+import { diasParaVencer, ehHoje, estaPago, rotuloTipo, textoPrazo } from '@/lib/limpurb';
 
 interface Props {
   processo: ProcessoLimpurb;
@@ -12,6 +12,8 @@ export function LimpurbCard({ processo: p, onClick }: Props) {
   const temDam = !!p.dam;
   const pago = temDam && estaPago(p);
   const urgente = temDam && !pago && dias !== null && dias <= 3;
+  const hoje = ehHoje(p.atualizado_em);
+  const nome = p.dam?.solicitante;
 
   return (
     <button
@@ -25,16 +27,31 @@ export function LimpurbCard({ processo: p, onClick }: Props) {
           <Hash className="w-3.5 h-3.5" />
           {p.protocolo}
         </span>
-        {temDam && (
-          <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${pago ? 'bg-emerald-50 text-emerald-700' : urgente ? 'bg-red-100 text-red-700' : 'bg-amber-50 text-amber-700'}`}>
-            {pago ? 'Pago' : 'Não pago'}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {hoje && (
+            <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-100">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+              <span className="text-[10px] font-semibold text-red-600">HOJE</span>
+            </span>
+          )}
+          {temDam && (
+            <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full ${pago ? 'bg-emerald-50 text-emerald-700' : urgente ? 'bg-red-100 text-red-700' : 'bg-amber-50 text-amber-700'}`}>
+              {pago ? 'Pago' : 'Não pago'}
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center gap-2 text-[15px] font-bold text-slate-800">
-        <Wrench className="w-4 h-4 text-slate-300 shrink-0" />
-        {rotuloTipo(p)}
+      <div className="flex items-baseline gap-2 min-w-0">
+        <span className="flex items-center gap-2 text-[15px] font-bold text-slate-800 shrink-0">
+          <Wrench className="w-4 h-4 text-slate-300" />
+          {rotuloTipo(p)}
+        </span>
+        {nome && (
+          <span title={nome} className="truncate text-[13px] font-medium text-slate-500">
+            {nome}
+          </span>
+        )}
       </div>
 
       <div className="space-y-2 pt-3 border-t border-slate-100 text-[12px]">
