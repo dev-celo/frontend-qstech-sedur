@@ -2,6 +2,8 @@
 import { marcarLoginRealizado } from '@/lib/loginFlag';
 import { getAuthToken, logout } from '../lib/auth';
 
+export type Sistema = 'sedur' | 'limpurb';
+
 // ============================================
 // CONFIGURAÇÕES
 // ============================================
@@ -9,7 +11,7 @@ const API_URL = (import.meta.env.VITE_API_URL || 'https://backend-qstech-sedur.o
 const API_URL_LOCAL = (import.meta.env.VITE_API_URL_LOCAL);
 const API_URL_LOGIN = (import.meta.env.VITE_API_URL_LOGIN);
 
-const SESSION_STORAGE_KEY = 'sedur_sessao_info';
+const SESSION_STORAGE_KEYS: Record<Sistema, string> = { sedur: 'sedur_sessao_info', limpurb: 'limpurb_sessao_info' };
 const EXTRACTION_ID_KEY = 'extractionId';
 
 // ============================================
@@ -79,36 +81,33 @@ export interface SessaoInfo {
 // ============================================
 class ApiClient {
   private extractionId: string | null = null;
-  private sessaoInfo: SessaoInfo | null = null;
+  private sessaoInfo: Record<Sistema, SessaoInfo | null> = { sedur: null, limpurb: null };
 
   constructor() {
     this.carregarSessaoStorage();
     this.carregarExtractionId();
     this.limparExtractionIdAntigo();
   }
-
   // ============================================
   // GERENCIAMENTO DE SESSÃO LOCAL
   // ============================================
   private carregarSessaoStorage() {
-    try {
-      const stored = localStorage.getItem(SESSION_STORAGE_KEY);
-      if (stored) {
-        this.sessaoInfo = JSON.parse(stored);
-        console.log('📦 Sessão carregada do storage:', this.sessaoInfo);
+    for (const sistema of ['sedur', 'limpurb'] as Sistema[]) {
+      try {
+        const stored = localStorage.getItem(SESSION_STORAGE_KEYS[sistema]);
+        if (stored) this.sessaoInfo[sistema] = JSON.parse(stored);
+      } catch (error) {
+        console.error(`Erro ao carregar sessão ${sistema} do storage:`, error);
       }
-    } catch (error) {
-      console.error('Erro ao carregar sessão do storage:', error);
     }
   }
 
-  private salvarSessaoStorage(info: SessaoInfo) {
+  private salvarSessaoStorage(info: SessaoInfo, sistema: Sistema) {
     try {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(info));
-      this.sessaoInfo = info;
-      console.log('💾 Sessão salva no storage:', info);
+      localStorage.setItem(SESSION_STORAGE_KEYS[sistema], JSON.stringify(info));
+      this.sessaoInfo[sistema] = info;
     } catch (error) {
-      console.error('Erro ao salvar sessão no storage:', error);
+      console.error(`Erro ao salvar sessão ${sistema} no storage:`, error);
     }
   }
 
@@ -151,65 +150,45 @@ class ApiClient {
     }
   }
 
-  getSessaoInfo(): SessaoInfo | null {
-    return this.sessaoInfo;
-  }
-
+  getSessaoInfo(sistema: Sistema = 'sedur'): SessaoInfo | null { return this.sessaoInfo[sistema]; }
   // ============================================
   // AUTENTICAÇÃO GOV.BR (LOCAL)
   // ============================================
-  async login(): Promise<{ success: boolean; message?: string; vncToken?: string; error?: string; session?: any }> {
-    const url = buildUrl(API_URL_LOGIN, 'api/login');
-    console.log('🔐 Tentando login em:', url);
+  async login(sistema: Sistema = 'sedur'): Promise<{ success: boolean; message?: string; vncToken?: string; error?: string; system?: Sistema }> {
+    const url = buildUrl(API_URL_LOGIN, `api/login/${sistema}`);
 
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-      });
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
 
-      console.log('📥 Status da resposta:', response.status);
-      const text = await response.text();
-      console.log('📥 Resposta bruta:', text);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Erro ${response.status}`); // 429 = já existe login em andamento
 
-      let data;
-      try { data = JSON.parse(text); } catch {
-        console.log('❌ Resposta não é JSON, retornando texto');
-        return text as any;
-      }
-
-      if (!response.ok) throw new Error(data.error || `Erro ${response.status}`);
-
-      console.log('✅ Login resposta:', data);
-      marcarLoginRealizado();
-
-      return data;   // <- retorna o objeto inteiro do backend (success, vncToken), sem filtrar campos
-    } catch (error: any) {
-      console.error('❌ Erro no login:', error);
-      throw error;
-    }
+    marcarLoginRealizado();
+    return data;
   }
   // ============================================
   // LOGIN SEDUR STATUS (LOCAL)
   // ============================================
-  async verificarLoginSedur() {
-    const response = await fetch(`${API_URL_LOCAL}/api/login/status`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    })
-
-    if (!response.ok) throw new Error('Erro ao consultar status do login SEDUR');
+  async verificarLogin(sistema: Sistema = 'sedur') {
+    const url = buildUrl(API_URL_LOCAL, `api/login/status?system=${sistema}`);
+    const response = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+    if (!response.ok) throw new Error(`Erro ao consultar status do login ${sistema.toUpperCase()}`);
     return response.json();
   }
 
-  async pararAutomacao(): Promise<{ success: boolean; message: string }> {
+  verificarLoginSedur() { return this.verificarLogin('sedur'); }
+
+  async pararAutomacao(sistema: Sistema = 'sedur'): Promise<{ success: boolean; message: string }> {
     const url = buildUrl(API_URL_LOCAL, 'api/login/parar');
-    console.log('🛑 Parando automação em:', url);
-
-    const response = await fetch(url, { method: 'POST' });
-
-    if (!response.ok) throw new Error('Erro ao parar automação SEDUR');
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system: sistema }),
+    });
+    if (!response.ok) throw new Error(`Erro ao parar automação ${sistema.toUpperCase()}`);
     return response.json();
   }
 
@@ -289,40 +268,24 @@ class ApiClient {
   // ============================================
   // STATUS DA SESSÃO GOV.BR
   // ============================================
-  async atualizarStatusSessaoLocal(): Promise<SessaoInfo> {
+  async atualizarStatusSessaoLocal(sistema: Sistema = 'sedur'): Promise<SessaoInfo> {
     try {
-      const url = buildUrl(API_URL_LOCAL, 'api/sessao-status');
-      console.log(`📊 Verificando sessão LOCAL em: ${url}`);
-
+      const url = buildUrl(API_URL_LOCAL, `api/sessao-status?system=${sistema}`);
       const response = await fetch(url);
       const data = await response.json();
-
-      const info = data.data;
-      this.salvarSessaoStorage(info);
-
-      return info;
+      this.salvarSessaoStorage(data.data, sistema);
+      return data.data;
     } catch (error) {
-      console.error('Erro ao atualizar status da sessão local:', error);
-
-      const infoInvalida = {
-        existe: false,
-        valida: false,
-        expirada: true
-      };
-      this.salvarSessaoStorage(infoInvalida);
+      console.error(`Erro ao atualizar status da sessão ${sistema}:`, error);
+      const infoInvalida = { existe: false, valida: false, expirada: true };
+      this.salvarSessaoStorage(infoInvalida, sistema);
       return infoInvalida;
     }
   }
 
-  async sessaoStatus(): Promise<SessaoInfo> {
-    if (this.sessaoInfo) {
-      console.log('📦 Retornando sessão do cache:', this.sessaoInfo);
-      return this.sessaoInfo;
-    }
-
-    return this.atualizarStatusSessaoLocal();
+  async sessaoStatus(sistema: Sistema = 'sedur'): Promise<SessaoInfo> {
+    return this.sessaoInfo[sistema] ?? this.atualizarStatusSessaoLocal(sistema);
   }
-
   // ============================================
   // UTILITÁRIOS
   // ============================================
@@ -367,25 +330,16 @@ class ApiClient {
   // MÉTODOS DE UTILIDADE PÚBLICA
   // ============================================
 
-  /**
-   * Limpa o extractionId armazenado
-   */
   limparExtractionId() {
     this.extractionId = null;
     localStorage.removeItem(EXTRACTION_ID_KEY);
     console.log('🧹 ExtractionId limpo manualmente');
   }
 
-  /**
-   * Verifica se há um extractionId válido
-   */
   hasValidExtractionId(): boolean {
     return this.extractionId !== null && isValidExtractionId(this.extractionId);
   }
 
-  /**
-   * Obtém o extractionId atual
-   */
   getExtractionId(): string | null {
     return this.extractionId;
   }
@@ -395,21 +349,11 @@ class ApiClient {
 // FUNÇÕES EXPORTADAS (API PÚBLICA)
 // ============================================
 
-/**
- * Função para extrair processos (mantendo compatibilidade)
- */
 export async function extrairProcessos(onProgress?: (step: string) => void): Promise<any> {
   onProgress?.('Iniciando extração...');
   const response = await authFetch('/api/extrair', { method: 'POST' });
   return response.json();
 }
 
-/**
- * Instância única do cliente API
- */
 export const api = new ApiClient();
-
-/**
- * Função de fetch autenticado
- */
 export { authFetch };

@@ -1,9 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Dashboard } from './pages/Dashboard';
-import { Sobre } from './pages/Sobre';
-import { Contato } from './pages/Contato';
-import { Localizacao } from './pages/Localizacao';
+// import { Sobre } from './pages/Sobre';
+// import { Contato } from './pages/Contato';
+// import { Localizacao } from './pages/Localizacao';
 import { ToastProvider } from './components/Toast';
 
 import { Login } from './pages/Login';
@@ -11,6 +11,7 @@ import { Registrar } from './pages/Registrar';
 
 import { DashboardClient } from './pages/DashboardClient';
 import { LoginAdmin } from './pages/LoginAdmin';
+import { DashboardLimpurb } from './pages/DashboardLimpurb';
 import { RedefinirSenha } from './pages/RedefinirSenha';
 import { useAuthToken } from './hooks/useAuthToken';
 import { useAuthTokenProcurador } from './hooks/useAuthTokenProcurador';
@@ -64,28 +65,10 @@ function AppRoutes() {
       />
 
       <Route
-        path="/admin/sobre"
+        path="/admin/limpurb"
         element={
           <PrivateRoute>
-            <Sobre />
-          </PrivateRoute>
-        }
-      />
-
-      <Route
-        path="/admin/contato"
-        element={
-          <PrivateRoute>
-            <Contato />
-          </PrivateRoute>
-        }
-      />
-
-      <Route
-        path="/admin/localizacao"
-        element={
-          <PrivateRoute>
-            <Localizacao />
+            <DashboardLimpurb />
           </PrivateRoute>
         }
       />

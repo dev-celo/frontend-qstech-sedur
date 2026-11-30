@@ -20,6 +20,7 @@ import { parseBRDate } from "@/utils/date";
 import { PararAutomacaoButton } from "@/components/PararAutomacaoButton";
 import { useExtracaoWatcher } from "@/hooks/useExtracaoWatcher";
 
+
 // Função para formatar data ISO para padrão brasileiro
 function formatarDataBR(dataISO: string): string {
   if (!dataISO) return "—";

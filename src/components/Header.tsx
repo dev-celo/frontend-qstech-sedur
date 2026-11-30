@@ -1,9 +1,13 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import gsap from "gsap";
 
-
 export function Header() {
+  const { pathname } = useLocation();
+
+  const noAdmin = pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const naLimpurb = pathname.startsWith("/admin/limpurb");
+
   useEffect(() => {
     gsap.fromTo(
       ".nav-item",
@@ -35,6 +39,23 @@ export function Header() {
           </Link>
 
           {/* NAV DESKTOP */}
+          {noAdmin && (
+            naLimpurb ? (
+              <Link
+                to="/admin/dashboard"
+                className="flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+              >
+                SEDUR
+              </Link>
+            ) : (
+              <Link
+                to="/admin/limpurb"
+                className="flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+              >
+                LIMPURB
+              </Link>
+            )
+          )}
         </div>
 
       </nav>
