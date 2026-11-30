@@ -166,7 +166,7 @@ class ApiClient {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Erro ${response.status}`); // 429 = já existe login em andamento
 
-    marcarLoginRealizado();
+    if (sistema === 'sedur') marcarLoginRealizado();
     return data;
   }
   // ============================================
