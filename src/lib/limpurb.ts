@@ -4,11 +4,21 @@ export type FiltroSituacao = 'todos' | 'andamento' | 'concluidos';
 
 export const DIAS_ALERTA = 3;
 
+export const ROTULO_TIPO: Record<string, string> = {
+  demolicao: 'Demolição',
+  terraplanagem: 'Terraplanagem',
+  construcao: 'Construção',
+  coleta: 'Coleta',
+};
+
 // ASSUMIDO: concluído = situação "Concluído" ("Restituído" conta como em andamento)
 export const estaConcluido = (p: ProcessoLimpurb) => /conclu[ií]do/i.test(p.situacao);
 
 // ASSUMIDO: pago = processo concluído. Troque quando a regra real for definida.
 export const estaPago = (p: ProcessoLimpurb) => estaConcluido(p);
+
+export const rotuloTipo = (p: ProcessoLimpurb) =>
+  (p.tipo_servico && ROTULO_TIPO[p.tipo_servico]) || p.servico.replace(/^LIMPURB - Viabilidade de Serviços:\s*/i, '');
 
 export function diasParaVencer(p: ProcessoLimpurb, hoje = new Date()): number | null {
   if (!p.vencimento_iso) return null;
@@ -40,4 +50,21 @@ export function textoPrazo(dias: number | null) {
   if (dias < 0) return `Vencido há ${-dias} dia(s)`;
   if (dias === 0) return 'Vence hoje';
   return `Vence em ${dias} dia(s)`;
+}
+
+export function formatarDataHora(iso?: string | null) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  const txt = d.toLocaleString('pt-BR', { timeZone: 'America/Bahia', hour12: false });
+  return txt.replace(', ', ' às ').toUpperCase();
+}
+
+export function classesStatus(status?: string | null) {
+  const s = (status ?? '').toLowerCase();
+  if (s.includes('conclu')) return 'bg-emerald-50 text-emerald-600 border-emerald-200';
+  if (s.includes('andamento')) return 'bg-amber-50 text-amber-600 border-amber-200';
+  if (s.includes('restitu')) return 'bg-cyan-50 text-cyan-600 border-cyan-200';
+  if (s.includes('solicit')) return 'bg-blue-50 text-blue-600 border-blue-200';
+  return 'bg-slate-50 text-slate-600 border-slate-200';
 }

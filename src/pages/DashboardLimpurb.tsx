@@ -9,9 +9,12 @@ import { PararAutomacaoButton } from '@/components/PararAutomacaoButton';
 import { useLoginStatus } from '@/hooks/useLoginStatus';
 import { getProcessosLimpurb } from '@/services/limpurbService';
 import {
-  alertasVencimento, diasParaVencer, estaConcluido, estaPago, filtrarPorSituacao,
-  ordenarPorVencimento, textoPrazo, type FiltroSituacao,
+  alertasVencimento, estaConcluido, filtrarPorSituacao, ordenarPorVencimento, textoPrazo, type FiltroSituacao,
 } from '@/lib/limpurb';
+
+import { LimpurbCard } from '@/components/LimpurbCard';
+import { LimpurbModal } from '@/components/LimpurbModal';
+import type { ProcessoLimpurb } from '@/types/limpurb';
 
 const ABAS: { valor: FiltroSituacao; rotulo: string }[] = [
   { valor: 'todos', rotulo: 'Todos' },
@@ -23,6 +26,7 @@ export function DashboardLimpurb() {
   const queryClient = useQueryClient();
   const [filtro, setFiltro] = useState<FiltroSituacao>('todos');
   const [busca, setBusca] = useState('');
+  const [selecionado, setSelecionado] = useState<ProcessoLimpurb | null>(null);
 
   const { data: login } = useLoginStatus('limpurb');
   const { data: processos = [], isLoading, isError } = useQuery({
@@ -129,52 +133,24 @@ export function DashboardLimpurb() {
           </div>
         </div>
 
-        {/* Tabela */}
+        {/* Cards */}
         {isLoading ? (
           <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-emerald-500" /></div>
         ) : isError ? (
           <p className="text-sm text-red-600">Não foi possível carregar os processos da LIMPURB.</p>
+        ) : lista.length === 0 ? (
+          <p className="py-12 text-center text-sm text-slate-400">Nenhum processo</p>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-100 bg-white">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="p-3">Protocolo</th>
-                  <th className="p-3">Serviço</th>
-                  <th className="p-3">Solicitante</th>
-                  <th className="p-3">Situação</th>
-                  <th className="p-3">Vencimento</th>
-                  <th className="p-3">Valor</th>
-                  <th className="p-3">Prazo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lista.map((p) => {
-                  const dias = diasParaVencer(p);
-                  const urgente = p.dam && !estaPago(p) && dias !== null && dias <= 3;
-                  return (
-                    <tr key={p.protocolo} className={`border-t border-slate-100 ${urgente ? 'bg-red-50/50' : ''}`}>
-                      <td className="p-3 font-mono">{p.protocolo}</td>
-                      <td className="p-3">{p.servico.replace('LIMPURB - Viabilidade de Serviços: ', '')}</td>
-                      <td className="p-3">{p.dam?.solicitante ?? '—'}</td>
-                      <td className="p-3">{p.situacao}</td>
-                      <td className="p-3">{p.dam?.vencimento ?? '—'}</td>
-                      <td className="p-3">{p.dam ? `R$ ${p.dam.valor_a_pagar}` : '—'}</td>
-                      <td className={`p-3 ${urgente ? 'font-semibold text-red-600' : ''}`}>
-                        {p.dam && !estaPago(p) ? textoPrazo(dias) : p.dam ? 'Pago' : '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {lista.length === 0 && (
-                  <tr><td colSpan={7} className="p-8 text-center text-slate-400">Nenhum processo</td></tr>
-                )}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {lista.map((p) => (
+              <LimpurbCard key={p.protocolo} processo={p} onClick={() => setSelecionado(p)} />
+            ))}
           </div>
         )}
       </div>
 
+
+      <LimpurbModal processo={selecionado} onClose={() => setSelecionado(null)} />
       <Footer />
     </>
   );
