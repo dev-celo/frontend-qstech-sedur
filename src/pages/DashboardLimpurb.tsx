@@ -19,6 +19,7 @@ const ABAS: { valor: FiltroSituacao; rotulo: string }[] = [
   { valor: 'todos', rotulo: 'Todos' },
   { valor: 'andamento', rotulo: 'Em andamento' },
   { valor: 'concluidos', rotulo: 'Concluídos' },
+  { valor: 'vencidos', rotulo: 'Vencidos' },
 ];
 
 export function DashboardLimpurb() {
