@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Loader2, Search } from 'lucide-react';
+import { X, AlertTriangle, ArrowLeft, Loader2, Search } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { LoginButton } from '@/components/LoginButton';
@@ -9,7 +9,7 @@ import { PararAutomacaoButton } from '@/components/PararAutomacaoButton';
 import { useLoginStatus } from '@/hooks/useLoginStatus';
 import { getProcessosLimpurb } from '@/services/limpurbService';
 
-import { estaConcluido, estaVencido, filtrarPorSituacao, ordenarPorMaisRecente, type FiltroSituacao } from '@/lib/limpurb';
+import { estaConcluido, estaVencido, filtrarPorPeriodo, filtrarPorSituacao, ordenarPorMaisRecente, type FiltroSituacao } from '@/lib/limpurb';
 
 import { LimpurbCard } from '@/components/LimpurbCard';
 import { LimpurbModal } from '@/components/LimpurbModal';
@@ -28,6 +28,9 @@ export function DashboardLimpurb() {
   const [busca, setBusca] = useState('');
   const [selecionado, setSelecionado] = useState<ProcessoLimpurb | null>(null);
 
+  const [de, setDe] = useState('');
+  const [ate, setAte] = useState('');
+
   const { data: login } = useLoginStatus('limpurb');
   const { data: processos = [], isLoading, isError } = useQuery({
     queryKey: ['limpurb-processos'],
@@ -40,8 +43,8 @@ export function DashboardLimpurb() {
     const termo = busca.trim().toLowerCase();
     const filtrados = filtrarPorSituacao(processos, filtro).filter((p) =>
       !termo || p.protocolo.includes(termo) || p.dam?.solicitante?.toLowerCase().includes(termo) || p.servico.toLowerCase().includes(termo));
-    return ordenarPorMaisRecente(filtrados);
-  }, [processos, filtro, busca]);
+    return ordenarPorMaisRecente(filtrarPorPeriodo(filtrados, de, ate));
+  }, [processos, filtro, busca, de, ate]);
 
   const totais = {
     total: processos.length,
@@ -113,6 +116,32 @@ export function DashboardLimpurb() {
               placeholder="Buscar por protocolo, solicitante ou serviço..."
               className="w-full h-10 pl-10 pr-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-emerald-500"
             />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-xs text-slate-500">Iniciados de</label>
+            <input
+              type="date"
+              value={de}
+              max={ate || undefined}
+              onChange={(e) => setDe(e.target.value)}
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none focus:border-emerald-500"
+            />
+            <label className="text-xs text-slate-500">até</label>
+            <input
+              type="date"
+              value={ate}
+              min={de || undefined}
+              onChange={(e) => setAte(e.target.value)}
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm focus:outline-none focus:border-emerald-500"
+            />
+            {(de || ate) && (
+              <button
+                onClick={() => { setDe(''); setAte(''); }}
+                className="flex h-10 items-center gap-1 rounded-xl px-3 text-sm text-slate-500 hover:bg-red-50 hover:text-red-600"
+              >
+                <X className="h-4 w-4" /> Limpar período
+              </button>
+            )}
           </div>
         </div>
 

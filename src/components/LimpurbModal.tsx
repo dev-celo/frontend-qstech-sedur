@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { X, FileDown, Loader2 } from 'lucide-react';
 import type { ProcessoLimpurb } from '@/types/limpurb';
 import { classesStatus, diasParaVencer, estaPago, formatarDataHora, rotuloTipo, textoPrazo } from '@/lib/limpurb';
+
+import { abrirPdfLimpurb } from '@/services/limpurbService';
+import { dataInicio } from '@/lib/limpurb';
 
 interface Props {
   processo: ProcessoLimpurb | null;
@@ -16,6 +19,22 @@ const Campo = ({ rotulo, valor }: { rotulo: string; valor?: string | number | nu
 );
 
 export function LimpurbModal({ processo: p, onClose }: Props) {
+  const [gerando, setGerando] = useState(false);
+  const [erroPdf, setErroPdf] = useState('');
+
+  const abrirPdf = async () => {
+    if (!p) return;
+    setGerando(true);
+    setErroPdf('');
+    try {
+      await abrirPdfLimpurb(p.protocolo);
+    } catch (e: any) {
+      setErroPdf(e.message || 'Não foi possível gerar o PDF.');
+    } finally {
+      setGerando(false);
+    }
+  };
+
   useEffect(() => {
     if (!p) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -48,10 +67,23 @@ export function LimpurbModal({ processo: p, onClose }: Props) {
             <p className="font-mono text-xs text-slate-400">{p.protocolo}</p>
             <h2 className="text-lg font-bold text-slate-800">{rotuloTipo(p)}</h2>
           </div>
-          <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={abrirPdf}
+              disabled={gerando}
+              className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            >
+              {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+              Abrir PDF
+            </button>
+            <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
+
+        {erroPdf && <p className="px-5 pt-3 text-xs text-red-600">{erroPdf}</p>}
 
         <div className="space-y-6 p-5">
           {/* Dados gerais */}
@@ -64,6 +96,7 @@ export function LimpurbModal({ processo: p, onClose }: Props) {
             <Campo rotulo="Endereço" valor={dam ? `${dam.endereco ?? ''}${dam.numero ? `, ${dam.numero}` : ''}` : null} />
             <Campo rotulo="Criado em" valor={formatarDataHora(p.criado_em)} />
             <Campo rotulo="Atualizado em" valor={formatarDataHora(p.atualizado_em)} />
+            <Campo rotulo="Iniciado em" valor={formatarDataHora(dataInicio(p) ? new Date(dataInicio(p)!).toISOString() : null)} />
           </section>
 
           {/* DAM */}

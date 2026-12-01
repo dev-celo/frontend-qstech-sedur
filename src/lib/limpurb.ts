@@ -11,14 +11,9 @@ export const ROTULO_TIPO: Record<string, string> = {
   coleta: 'Coleta',
 };
 
-// ASSUMIDO: concluído = situação "Concluído" ("Restituído" conta como em andamento)
 export const estaConcluido = (p: ProcessoLimpurb) => /conclu[ií]do/i.test(p.situacao);
-
-// ASSUMIDO: pago = processo concluído. Troque quando a regra real for definida.
 export const estaPago = (p: ProcessoLimpurb) => estaConcluido(p);
-
-export const rotuloTipo = (p: ProcessoLimpurb) =>
-  (p.tipo_servico && ROTULO_TIPO[p.tipo_servico]) || p.servico.replace(/^LIMPURB - Viabilidade de Serviços:\s*/i, '');
+export const rotuloTipo = (p: ProcessoLimpurb) => (p.tipo_servico && ROTULO_TIPO[p.tipo_servico]) || p.servico.replace(/^LIMPURB - Viabilidade de Serviços:\s*/i, '');
 
 export function diasParaVencer(p: ProcessoLimpurb, hoje = new Date()): number | null {
   if (!p.vencimento_iso) return null;
@@ -48,9 +43,7 @@ export function filtrarPorSituacao(processos: ProcessoLimpurb[], filtro: FiltroS
   return processos;
 }
 
-// Ordena por vencimento (sem vencimento vai para o fim)
-export const ordenarPorVencimento = (processos: ProcessoLimpurb[]) =>
-  [...processos].sort((a, b) => (a.vencimento_iso ?? '9999').localeCompare(b.vencimento_iso ?? '9999'));
+export const ordenarPorVencimento = (processos: ProcessoLimpurb[]) => [...processos].sort((a, b) => (a.vencimento_iso ?? '9999').localeCompare(b.vencimento_iso ?? '9999'));
 
 export function textoPrazo(dias: number | null) {
   if (dias === null) return '—';
@@ -81,9 +74,7 @@ const timestamp = (iso?: string | null) => {
   return Number.isNaN(t) ? 0 : t;
 };
 
-// Mais recente primeiro. Para ordenar pela data de criação, troque atualizado_em por criado_em.
-export const ordenarPorMaisRecente = (processos: ProcessoLimpurb[]) =>
-  [...processos].sort((a, b) => timestamp(b.atualizado_em) - timestamp(a.atualizado_em));
+export const ordenarPorMaisRecente = (processos: ProcessoLimpurb[]) => [...processos].sort((a, b) => timestamp(b.atualizado_em) - timestamp(a.atualizado_em));
 
 const diaBahia = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Bahia' });
 
@@ -91,4 +82,25 @@ export function ehHoje(iso?: string | null) {
   if (!iso) return false;
   const d = new Date(iso);
   return !Number.isNaN(d.getTime()) && diaBahia(d) === diaBahia(new Date());
+}
+
+export function dataInicio(p: ProcessoLimpurb): number | null {
+  const doHistorico = (p.historico ?? []).map((h) => timestamp(h.enviado)).filter((t) => t > 0);
+  if (doHistorico.length) return Math.min(...doHistorico);
+  const criado = timestamp(p.criado_em);
+  return criado > 0 ? criado : null;
+}
+
+const diaIsoBahia = (ts: number) => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'America/Bahia' });
+
+export function filtrarPorPeriodo(processos: ProcessoLimpurb[], de: string, ate: string) {
+  if (!de && !ate) return processos;
+  return processos.filter((p) => {
+    const inicio = dataInicio(p);
+    if (!inicio) return false;
+    const dia = diaIsoBahia(inicio);
+    if (de && dia < de) return false;
+    if (ate && dia > ate) return false;
+    return true;
+  });
 }
