@@ -1,8 +1,7 @@
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { authFetch } from '@/services/api';
-import type { ProcessoLimpurb } from '@/types/limpurb';
-
+import type { ProcessoLimpurb, RelatorioLimpurb } from '@/types/limpurb';
 
 export async function getProcessosLimpurb(): Promise<ProcessoLimpurb[]> {
   const snap = await getDocs(collection(db, 'limpurb_processos'));
@@ -23,4 +22,15 @@ export async function abrirPdfLimpurb(protocolo: string) {
     janela?.close();
     throw e;
   }
+}
+
+export async function listarRelatoriosLimpurb(): Promise<RelatorioLimpurb[]> {
+  const res = await authFetch('/api/limpurb/relatorios');
+  if (!res.ok) throw new Error(`Erro ${res.status} ao buscar os relatórios`);
+  const data = await res.json();
+  return data.relatorios ?? [];
+}
+
+export function abrirRelatorioLimpurb(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer');
 }

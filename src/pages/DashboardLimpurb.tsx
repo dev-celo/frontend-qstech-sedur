@@ -14,6 +14,7 @@ import { estaConcluido, estaVencido, filtrarPorPeriodo, filtrarPorSituacao, orde
 import { LimpurbCard } from '@/components/LimpurbCard';
 import { LimpurbModal } from '@/components/LimpurbModal';
 import type { ProcessoLimpurb } from '@/types/limpurb';
+import { LimpurbRelatorios } from '@/components/LimpurbRelatorios';
 
 const ABAS: { valor: FiltroSituacao; rotulo: string }[] = [
   { valor: 'todos', rotulo: 'Todos' },
@@ -144,6 +145,8 @@ export function DashboardLimpurb() {
             )}
           </div>
         </div>
+
+        <LimpurbRelatorios />
 
         {/* Cards */}
         {isLoading ? (

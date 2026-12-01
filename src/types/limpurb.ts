@@ -42,3 +42,11 @@ export interface ProcessoLimpurb {
   vencimento_iso?: string | null;
   erro_captura?: string;
 }
+
+export interface RelatorioLimpurb {
+  id: string;
+  nome_arquivo: string;
+  total_processos: number;
+  url: string;
+  criado_em: string;
+}
