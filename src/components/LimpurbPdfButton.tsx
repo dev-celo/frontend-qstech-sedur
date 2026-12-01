@@ -34,10 +34,30 @@ export function LimpurbPdfButton({ protocolo }: Props) {
 
         for (const d of snap.docs) {
           const x = d.data();
+          console.log('[LIMPURB PDF] Documento encontrado:', {
+            id: d.id,
+            protocoloBuscado: protocolo,
+            protocoloEncontrado: x.numero_processo,
+            storage: x.storage,
+            expireAt: x.expireAt?.toDate(),
+          });
           const link: string | undefined = x.storage?.url;
           const expireAt: Date | undefined = x.expireAt?.toDate();
 
-          if (link && expireAt && expireAt > agora) { lista.push({ link, criadoEm: x.createdAt?.toDate(), expireAt }); }
+          if (link && expireAt && expireAt > agora) {
+            console.log('[LIMPURB PDF] Link válido:', link);
+            lista.push({
+              link,
+              criadoEm: x.createdAt?.toDate(),
+              expireAt,
+            });
+          } else {
+            console.warn('[LIMPURB PDF] Documento ignorado:', {
+              temLink: !!link,
+              temExpiracao: !!expireAt,
+              expirado: expireAt ? expireAt <= agora : null,
+            });
+          }
         }
 
         if (ativo) setPdfs(lista);
