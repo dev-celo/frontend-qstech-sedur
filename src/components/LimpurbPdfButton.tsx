@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
-import { FileDown } from 'lucide-react';
+import { FileDown, ChevronDown, ExternalLink } from 'lucide-react';
 import { db } from '@/firebase';
 
 const COLECAO = 'limpurb_pdfs_processo';
@@ -11,9 +11,7 @@ interface PdfItem {
   expireAt: Date;
 }
 
-interface Props {
-  protocolo: string;
-}
+interface Props { protocolo: string; }
 
 export function LimpurbPdfButton({ protocolo }: Props) {
   const [pdfs, setPdfs] = useState<PdfItem[]>([]);
@@ -39,74 +37,83 @@ export function LimpurbPdfButton({ protocolo }: Props) {
           const link: string | undefined = x.storage?.url;
           const expireAt: Date | undefined = x.expireAt?.toDate();
 
-          if (link && expireAt && expireAt > agora) {
-            lista.push({ link, criadoEm: x.createdAt?.toDate(), expireAt });
-          }
+          if (link && expireAt && expireAt > agora) { lista.push({ link, criadoEm: x.createdAt?.toDate(), expireAt }); }
         }
 
         if (ativo) setPdfs(lista);
-      } catch (e) {
-        console.error('Erro ao buscar PDFs do Limpurb:', e);
-      }
+      } catch (e) { console.error('Erro ao buscar PDFs do Limpurb:', e); }
     })();
 
-    return () => {
-      ativo = false;
-    };
+    return () => { ativo = false; };
   }, [protocolo]);
 
   useEffect(() => {
-    const fora = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false);
-    };
+    if (!aberto) return;
+
+    const fora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false); };
+
     document.addEventListener('mousedown', fora);
-    return () => document.removeEventListener('mousedown', fora);
-  }, []);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', fora);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [aberto]);
 
   if (pdfs.length === 0) return null;
 
-  const estilo =
-    'inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline';
-
-  // Um único PDF: abre direto
-  if (pdfs.length === 1) {
-    return (
-      <a
-        href={pdfs[0].link}
-        target="_blank"
-        rel="noopener noreferrer"
-        onClick={(e) => e.stopPropagation()}
-        className={estilo}
+  return (
+    <div
+      ref={ref}
+      className="relative inline-block"
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-blue-600 hover:underline"
       >
         <FileDown className="w-3.5 h-3.5" />
-        Abrir PDF
-      </a>
-    );
-  }
-
-  // Vários PDFs: dropdown
-  return (
-    <div className="relative inline-flex" ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button type="button" onClick={() => setAberto((v) => !v)} className={estilo}>
-        <FileDown className="w-3.5 h-3.5" />
-        PDFs ({pdfs.length})
+        {pdfs.length === 1 ? 'PDF' : `PDFs (${pdfs.length})`}
+        <ChevronDown
+          className={`w-3 h-3 transition-transform ${aberto ? 'rotate-180' : ''}`}
+        />
       </button>
 
       {aberto && (
-        <div className="absolute bottom-full left-0 mb-1 z-50 min-w-[240px] bg-white rounded-lg shadow-xl border border-slate-100 overflow-hidden">
+        <div
+          role="menu"
+          className="absolute bottom-full left-0 mb-1 z-50 min-w-[240px] max-h-60 overflow-y-auto bg-white rounded-lg shadow-xl border border-slate-100 p-1 space-y-1"
+        >
           {pdfs.map((pdf, i) => (
             <a
-              key={i}
+              key={pdf.link}
+              role="menuitem"
               href={pdf.link}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex flex-col px-3 py-2 hover:bg-slate-50 border-b border-slate-50 last:border-0"
+              onClick={() => setAberto(false)}
+              className="flex items-center justify-between gap-3 px-3 py-2 rounded-md border border-slate-100 hover:bg-blue-50 hover:border-blue-200 transition-colors"
             >
-              <span className="text-xs font-medium text-slate-700">PDF {i + 1}</span>
-              <span className="text-[10px] text-slate-400">
-                Criado: {pdf.criadoEm?.toLocaleDateString('pt-BR') ?? 'N/A'} • Expira:{' '}
-                {pdf.expireAt.toLocaleDateString('pt-BR')}
+              <span className="flex flex-col">
+                <span className="text-xs font-semibold text-slate-700">
+                  PDF {pdfs.length - i}
+                  {i === 0 && (
+                    <span className="ml-1.5 text-[9px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">
+                      mais recente
+                    </span>
+                  )}
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  Criado: {pdf.criadoEm?.toLocaleDateString('pt-BR') ?? 'N/A'} • Expira:{' '}
+                  {pdf.expireAt.toLocaleDateString('pt-BR')}
+                </span>
               </span>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-300 shrink-0" />
             </a>
           ))}
         </div>
