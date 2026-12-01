@@ -1,6 +1,7 @@
 import { Hash, FileText, CalendarClock, Wrench } from 'lucide-react';
 import type { ProcessoLimpurb } from '@/types/limpurb';
 import { diasParaVencer, ehHoje, estaPago, rotuloTipo, textoPrazo } from '@/lib/limpurb';
+import { LimpurbPdfButton } from '@/components/LimpurbPdfButton';
 
 interface Props {
   processo: ProcessoLimpurb;
@@ -16,10 +17,14 @@ export function LimpurbCard({ processo: p, onClick }: Props) {
   const nome = p.dam?.solicitante;
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
-      className={`text-left w-full bg-white rounded-3xl border p-5 space-y-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${urgente ? 'border-red-300 bg-red-50/40' : 'border-slate-200/70'
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) onClick();
+      }}
+      className={`cursor-pointer text-left w-full bg-white rounded-3xl border p-5 space-y-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${urgente ? 'border-red-300 bg-red-50/40' : 'border-slate-200/70'
         }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -67,6 +72,8 @@ export function LimpurbCard({ processo: p, onClick }: Props) {
           <p className={`text-[11px] font-semibold ${urgente ? 'text-red-600' : 'text-slate-400'}`}>{textoPrazo(dias)}</p>
         )}
       </div>
-    </button>
+
+      <LimpurbPdfButton protocolo={p.protocolo} />
+    </div>
   );
 }
